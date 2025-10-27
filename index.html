@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Investment Future Value — Pessimistic / Realistic / Optimistic</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#ffffff;
+      --panel:#f6fff6;
+      --accent:#22c55e;        /* light green */
+      --accent-strong:#16a34a; /* darker green */
+      --text:#0f172a;
+      --muted:#64748b;
+      --border:#d1fae5;
+      --danger:#ef4444;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0; font-family:Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text); background:linear-gradient(180deg,#f7fff8, #ffffff 40%);
+    }
+    header{
+      padding:20px 16px; border-bottom:1px solid var(--border);
+      background:#ffffff; position:sticky; top:0; z-index:10;
+    }
+    header h1{ margin:0; font-size:1.2rem; }
+    .wrap{ max-width:1100px; margin:0 auto; padding:16px; }
+    .grid{
+      display:grid; gap:16px;
+      grid-template-columns:1fr;
+    }
+    @media(min-width:960px){
+      .grid{ grid-template-columns: 1.1fr 1fr; }
+    }
+    .card{
+      background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px;
+      box-shadow:0 6px 20px rgba(34,197,94,.07);
+    }
+    .card h2{ margin:.2rem 0 1rem; font-size:1.1rem; }
+    label{ font-weight:600; display:block; margin-bottom:6px; }
+    .helper{ font-size:.85rem; color:var(--muted); margin-top:4px;}
+    .row{ display:flex; gap:10px; align-items:center; }
+    .input{
+      width:100%; padding:12px 12px; border-radius:12px; border:1px solid var(--border); background:#fff;
+      color:var(--text);
+    }
+    .input:focus{ outline:2px solid var(--accent); border-color:transparent; }
+    .error{ color:var(--danger); font-size:.88rem; margin-top:6px; }
+    .switch{
+      display:inline-flex; gap:10px; align-items:center; padding:8px 10px; border:1px solid var(--border);
+      border-radius:12px; background:#fff;
+    }
+    .scenario-grid{
+      display:grid; gap:12px; grid-template-columns:1fr; margin-top:10px;
+    }
+    @media(min-width:720px){
+      .scenario-grid{ grid-template-columns:repeat(3,1fr); }
+    }
+    .scenario{
+      background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px;
+    }
+    .scenario h3{ margin:.2rem 0 .6rem; font-size:1rem; }
+    .rate-badge{ display:inline-block; padding:4px 8px; border-radius:999px; background:var(--accent); color:#fff; font-size:.8rem; }
+    .kv{ margin:.2rem 0; display:flex; justify-content:space-between; gap:8px; }
+    .kv span:last-child{ font-weight:700; }
+    .muted{ color:var(--muted); }
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:12px; border:1px solid var(--accent);
+      color:#fff; background:linear-gradient(180deg,var(--accent), var(--accent-strong)); cursor:pointer;
+    }
+    .btn:hover{ filter:brightness(1.05); }
+    table{ width:100%; border-collapse:collapse; margin-top:10px; background:#fff; border-radius:12px; overflow:hidden; }
+    th, td{ padding:10px; border-bottom:1px solid var(--border); text-align:right; }
+    th:first-child, td:first-child{ text-align:left; }
+    th{ background:#eaffea; }
+    tfoot td{ font-weight:700; }
+    canvas{ width:100%; height:260px; border:1px solid var(--border); background:#fff; border-radius:12px; }
+    .note{ font-size:.92rem; color:var(--muted); margin-top:10px; }
+    .pill{ display:inline-block; padding:3px 8px; border-radius:999px; border:1px solid var(--border); background:#fff; }
+    .footer-space{ height:16px; }
+  </style>
+</head>
+<body>
+  <header class="wrap" role="banner">
+    <h1>📈 Investment Future Value — Pessimistic (8%), Realistic (10%), Optimistic (12%)</h1>
+    <div class="helper">Monthly compounding • Live results • Copyable summary • Accessible & responsive</div>
+  </header>
+
+  <main class="wrap" role="main">
+    <div class="grid" aria-live="polite">
+      <!-- Inputs -->
+      <section class="card" aria-labelledby="inputs-title">
+        <h2 id="inputs-title">Inputs</h2>
+
+        <div class="row" style="gap:16px; flex-wrap:wrap;">
+          <div style="flex:1 1 260px; min-width:240px;">
+            <label for="pv">Present Value (PV)</label>
+            <input id="pv" class="input" type="number" inputmode="decimal" min="0" step="0.01" value="10000" aria-describedby="pv-help pv-err" />
+            <div id="pv-help" class="helper">Initial lump sum invested today.</div>
+            <div id="pv-err" class="error" role="alert" aria-live="assertive"></div>
+          </div>
+
+          <div style="flex:1 1 260px; min-width:240px;">
+            <label for="pmt">Monthly Contribution (PMT)</label>
+            <input id="pmt" class="input" type="number" inputmode="decimal" min="0" step="0.01" value="500" aria-describedby="pmt-help pmt-err" />
+            <div id="pmt-help" class="helper">Amount added at the end (or beginning) of each month.</div>
+            <div id="pmt-err" class="error" role="alert" aria-live="assertive"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <label for="years">Years Invested: <span id="years-out" class="pill" aria-live="polite">30</span></label>
+          <input id="years" class="input" type="range" min="1" max="50" step="1" value="30" aria-describedby="years-help years-err" />
+          <div id="years-help" class="helper">Drag to project 1–50 years.</div>
+          <div id="years-err" class="error" role="alert" aria-live="assertive"></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <span class="switch" role="group" aria-label="Contribution timing">
+            <input id="due" type="checkbox" aria-describedby="timing-help" />
+            <label for="due" style="margin:0; font-weight:600;">Contribute at beginning of month (annuity due)</label>
+          </span>
+          <div id="timing-help" class="helper">Unchecked = end of month (ordinary annuity). If checked, contribution factor is multiplied by (1 + i).</div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <button id="copy" class="btn" aria-label="Copy results table to clipboard">📋 Copy Results</button>
+        </div>
+
+        <p class="note" id="why">
+          <strong>Why these numbers?</strong> We use monthly compounding. Monthly rate is <code>i = APR / 12</code>,
+          months <code>n = years × 12</code>. For end-of-month contributions (ordinary annuity):
+          <code>FV = PV·(1+i)<sup>n</sup> + PMT·(((1+i)<sup>n</sup> − 1) / i)</code>.
+          If you contribute at the beginning of each month (annuity due), the contribution term is multiplied by <code>(1 + i)</code>.
+        </p>
+      </section>
+
+      <!-- Scenarios -->
+      <section class="card" aria-labelledby="scenarios-title">
+        <h2 id="scenarios-title">Scenarios (Live)</h2>
+        <div class="scenario-grid">
+          <article class="scenario" aria-labelledby="pess-title">
+            <h3 id="pess-title">Pessimistic <span class="rate-badge">8% APR</span></h3>
+            <div class="kv"><span class="muted">Future Value</span><span id="fv-8">$0</span></div>
+            <div class="kv"><span class="muted">Total Contributions</span><span id="tc-8">$0</span></div>
+            <div class="kv"><span class="muted">Total Growth</span><span id="tg-8">$0</span></div>
+          </article>
+          <article class="scenario" aria-labelledby="real-title">
+            <h3 id="real-title">Realistic <span class="rate-badge">10% APR</span></h3>
+            <div class="kv"><span class="muted">Future Value</span><span id="fv-10">$0</span></div>
+            <div class="kv"><span class="muted">Total Contributions</span><span id="tc-10">$0</span></div>
+            <div class="kv"><span class="muted">Total Growth</span><span id="tg-10">$0</span></div>
+          </article>
+          <article class="scenario" aria-labelledby="opt-title">
+            <h3 id="opt-title">Optimistic <span class="rate-badge">12% APR</span></h3>
+            <div class="kv"><span class="muted">Future Value</span><span id="fv-12">$0</span></div>
+            <div class="kv"><span class="muted">Total Contributions</span><span id="tc-12">$0</span></div>
+            <div class="kv"><span class="muted">Total Growth</span><span id="tg-12">$0</span></div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- Summary table -->
+    <section class="card" aria-labelledby="summary-title" style="margin-top:16px;">
+      <h2 id="summary-title">Summary Comparison</h2>
+      <div class="helper">All values use monthly compounding with the selected timing.</div>
+      <div style="overflow:auto;">
+        <table role="table" aria-describedby="summary-caption" id="summary-table">
+          <caption id="summary-caption" class="helper" style="text-align:left; padding:6px 0;">Comparison of scenarios</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">Metric</th>
+              <th role="columnheader">8% (Pessimistic)</th>
+              <th role="columnheader">10% (Realistic)</th>
+              <th role="columnheader">12% (Optimistic)</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row"><td role="cell">Future Value</td><td id="t-fv-8" role="cell"></td><td id="t-fv-10" role="cell"></td><td id="t-fv-12" role="cell"></td></tr>
+            <tr role="row"><td role="cell">Total Contributions</td><td id="t-tc-8" role="cell"></td><td id="t-tc-10" role="cell"></td><td id="t-tc-12" role="cell"></td></tr>
+            <tr role="row"><td role="cell">Total Growth</td><td id="t-tg-8" role="cell"></td><td id="t-tg-10" role="cell"></td><td id="t-tg-12" role="cell"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Simple line chart -->
+    <section class="card" aria-labelledby="chart-title" style="margin-top:16px;">
+      <h2 id="chart-title">Future Value Over Time (Years)</h2>
+      <canvas id="chart" width="900" height="260" role="img" aria-label="Line chart showing future value across years for 8%, 10%, 12%"></canvas>
+      <div class="helper">Quick visual of FV growth paths (monthly compounding). Lines: 8% (solid), 10% (dashed), 12% (dotted).</div>
+    </section>
+
+    <div class="footer-space"></div>
+  </main>
+
+  <script>
+    /***********************
+     * Utilities & State
+     ***********************/
+    const $ = (sel)=>document.querySelector(sel);
+    const fmtCurrency = (n)=> new Intl.NumberFormat(undefined,{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
+    const clamp = (v,min,max)=> Math.min(Math.max(v,min),max);
+
+    const inputs = {
+      pv: $("#pv"),
+      pmt: $("#pmt"),
+      years: $("#years"),
+      yearsOut: $("#years-out"),
+      due: $("#due"),
+      errs: {
+        pv: $("#pv-err"),
+        pmt: $("#pmt-err"),
+        years: $("#years-err")
+      }
+    };
+
+    const outputs = {
+      "8": { fv: $("#fv-8"), tc: $("#tc-8"), tg: $("#tg-8"), t_fv: $("#t-fv-8"), t_tc: $("#t-tc-8"), t_tg: $("#t-tg-8") },
+      "10":{ fv: $("#fv-10"),tc: $("#tc-10"),tg: $("#tg-10"),t_fv: $("#t-fv-10"),t_tc: $("#t-tc-10"),t_tg: $("#t-tg-10") },
+      "12":{ fv: $("#fv-12"),tc: $("#tc-12"),tg: $("#tg-12"),t_fv: $("#t-fv-12"),t_tc: $("#t-tc-12"),t_tg: $("#t-tg-12") },
+    };
+
+    const rates = [0.08, 0.10, 0.12]; // 8%, 10%, 12%
+
+    /***********************
+     * Calculation
+     ***********************/
+    function validate(){
+      let ok = true;
+      const pv = parseFloat(inputs.pv.value);
+      const pmt = parseFloat(inputs.pmt.value);
+      const years = parseInt(inputs.years.value,10);
+
+      inputs.errs.pv.textContent = (isNaN(pv) || pv < 0) ? "PV must be a number ≥ 0." : "";
+      inputs.errs.pmt.textContent = (isNaN(pmt) || pmt < 0) ? "PMT must be a number ≥ 0." : "";
+      inputs.errs.years.textContent = (isNaN(years) || years < 1 || years > 50) ? "Years must be between 1 and 50." : "";
+
+      ok = !(inputs.errs.pv.textContent || inputs.errs.pmt.textContent || inputs.errs.years.textContent);
+      return ok;
+    }
+
+    function fvMonthly({pv,pmt,apr,years,annuityDue}){
+      const i = apr/12;
+      const n = years*12;
+      const growth = Math.pow(1+i, n);
+      const annuityFactor = (growth - 1) / i;
+      const dueFactor = annuityDue ? (1+i) : 1;
+      // FV = PV*(1+i)^n + PMT*(((1+i)^n - 1)/i) * (due? (1+i) : 1)
+      const fv = pv*growth + pmt*annuityFactor*dueFactor;
+      const totalContrib = pv + pmt*n;
+      const totalGrowth = fv - totalContrib;
+      return { fv, totalContrib, totalGrowth };
+    }
+
+    function recalc(){
+      if(!validate()) return;
+
+      const pv = parseFloat(inputs.pv.value);
+      const pmt = parseFloat(inputs.pmt.value);
+      const years = clamp(parseInt(inputs.years.value,10), 1, 50);
+      const annuityDue = !!inputs.due.checked;
+
+      inputs.yearsOut.textContent = String(years);
+
+      const tableText = { header:["Metric","8% (P)","10% (R)","12% (O)"], rows:[] };
+
+      // Update each scenario
+      [8,10,12].forEach((aprPct)=>{
+        const apr = aprPct/100;
+        const res = fvMonthly({pv, pmt, apr, years, annuityDue});
+        outputs[String(aprPct)].fv.textContent = fmtCurrency(res.fv);
+        outputs[String(aprPct)].tc.textContent = fmtCurrency(res.totalContrib);
+        outputs[String(aprPct)].tg.textContent = fmtCurrency(res.totalGrowth);
+        outputs[String(aprPct)].t_fv.textContent = fmtCurrency(res.fv);
+        outputs[String(aprPct)].t_tc.textContent = fmtCurrency(res.totalContrib);
+        outputs[String(aprPct)].t_tg.textContent = fmtCurrency(res.totalGrowth);
+      });
+
+      drawChart({pv,pmt,years,annuityDue});
+    }
+
+    /***********************
+     * Chart (no libraries)
+     ***********************/
+    function drawChart({pv,pmt,years,annuityDue}){
+      const c = $("#chart");
+      const ctx = c.getContext("2d");
+      // Clear
+      ctx.clearRect(0,0,c.width,c.height);
+
+      const padding = {l:50, r:16, t:16, b:28};
+      const W = c.width - padding.l - padding.r;
+      const H = c.height - padding.t - padding.b;
+
+      // Sample yearly points
+      const points = rates.map(apr=>{
+        const arr = [];
+        for(let y=0; y<=years; y++){
+          const {fv} = fvMonthly({pv, pmt, apr, years:y, annuityDue});
+          arr.push({x:y, y:fv});
+        }
+        return {apr, arr};
+      });
+
+      // Find max FV
+      let maxFV = 0;
+      points.forEach(s => s.arr.forEach(p => maxFV = Math.max(maxFV, p.y)));
+      if(maxFV <= 0) maxFV = 1;
+
+      // Axes
+      ctx.strokeStyle = "#c7f9cc";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      // X-axis
+      ctx.moveTo(padding.l, padding.t+H);
+      ctx.lineTo(padding.l+W, padding.t+H);
+      // Y-axis
+      ctx.moveTo(padding.l, padding.t);
+      ctx.lineTo(padding.l, padding.t+H);
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      // X ticks (0, years)
+      for(let y=0; y<=years; y+= Math.ceil(years/10)){
+        const x = padding.l + (y/years)*W;
+        ctx.fillText(String(y), x, padding.t+H+18);
+      }
+      // Y ticks (0, 25%, 50%, 75%, 100%)
+      ctx.textAlign = "right";
+      [0,.25,.5,.75,1].forEach(f=>{
+        const val = maxFV * f;
+        const y = padding.t + H - f*H;
+        ctx.fillText(fmtCurrency(val), padding.l-6, y+4);
+        ctx.strokeStyle = "#e8fce8";
+        ctx.beginPath();
+        ctx.moveTo(padding.l, y);
+        ctx.lineTo(padding.l+W, y);
+        ctx.stroke();
+      });
+
+      function xy(xYears, yFV){
+        const x = padding.l + (xYears/years)*W;
+        const y = padding.t + H - (yFV/maxFV)*H;
+        return {x,y};
+      }
+
+      // Draw lines: 8% solid, 10% dashed, 12% dotted
+      const styles = [
+        {apr:0.08, stroke:"#16a34a", dash:[]},
+        {apr:0.10, stroke:"#16a34a", dash:[6,6]},
+        {apr:0.12, stroke:"#16a34a", dash:[2,4]},
+      ];
+      styles.forEach(style=>{
+        const s = points.find(p=>p.apr===style.apr);
+        ctx.strokeStyle = style.stroke; ctx.lineWidth = 2; ctx.setLineDash(style.dash);
+        ctx.beginPath();
+        s.arr.forEach((p,i)=>{
+          const {x,y} = xy(p.x, p.y);
+          if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+    }
+
+    /***********************
+     * Copy Results (table -> text)
+     ***********************/
+    $("#copy").addEventListener("click", ()=>{
+      const years = parseInt(inputs.years.value,10);
+      const dueTxt = inputs.due.checked ? "Beginning of month (annuity due)" : "End of month (ordinary annuity)";
+      const t = [
+        `Investment Summary — ${years} year(s), ${dueTxt}`,
+        "",
+        `Metric, 8% (P), 10% (R), 12% (O)`,
+        `Future Value, ${$("#t-fv-8").textContent}, ${$("#t-fv-10").textContent}, ${$("#t-fv-12").textContent}`,
+        `Total Contributions, ${$("#t-tc-8").textContent}, ${$("#t-tc-10").textContent}, ${$("#t-tc-12").textContent}`,
+        `Total Growth, ${$("#t-tg-8").textContent}, ${$("#t-tg-10").textContent}, ${$("#t-tg-12").textContent}`
+      ].join("\n");
+      navigator.clipboard.writeText(t)
+        .then(()=>{ $("#copy").textContent = "✅ Copied!"; setTimeout(()=>$("#copy").textContent="📋 Copy Results",1500); })
+        .catch(()=>{ alert("Could not copy to clipboard."); });
+    });
+
+    /***********************
+     * Events & Init
+     ***********************/
+    ["input","change"].forEach(ev=>{
+      inputs.pv.addEventListener(ev, recalc);
+      inputs.pmt.addEventListener(ev, recalc);
+      inputs.years.addEventListener(ev, recalc);
+      inputs.due.addEventListener(ev, recalc);
+    });
+
+    // First paint
+    recalc();
+
+    // Keyboard help for slider (accessible already, but smoother updates)
+    inputs.years.addEventListener("keydown", (e)=>{
+      const step = (e.shiftKey? 5 : 1);
+      let v = parseInt(inputs.years.value,10);
+      if(e.key === "ArrowLeft") { inputs.years.value = clamp(v- step, 1, 50); recalc(); }
+      if(e.key === "ArrowRight"){ inputs.years.value = clamp(v+ step, 1, 50); recalc(); }
+    });
+  </script>
+</body>
+</html>
